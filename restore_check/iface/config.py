@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Restore Check",
+  "scope": "local",
   "slug": "restore-check",
   "pkg": "restore_check",
   "cn": "恢复核验",

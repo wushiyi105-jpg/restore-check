@@ -1,0 +1,11 @@
+path,expected,actual,status
+app/main.py,aaa,aaa,一致
+config/settings.py,bbb,bbb,一致
+data/db.sqlite,ccc,xxx,内容不符
+static/app.css,ddd,ddd,一致
+templates/base.html,eee,eee,一致
+README.md,fff,fff,一致
+LICENSE,ggg,ggg,一致
+scripts/run.ps1,hhh,hhh,一致
+requirements.txt,iii,iii,一致
+tests/test_app.py,jjj,—,缺失
