@@ -7,13 +7,15 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from restore_check.adapters import archive
 from restore_check.adapters.db import init_db, store
 from restore_check.adapters.model_api import OpenAICompatibleClient
+from restore_check.app import service
 from restore_check.app.assistant import generate_draft
 from restore_check.app.service import execute
 from restore_check.domain.reconcile import DomainError
@@ -25,9 +27,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
 SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "restore-check"
 KIND = PRODUCT.get("kind") or SLUG
+UPLOAD_DIR = ROOT / "data" / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
+MAX_ZIP = 50 * 1024 * 1024
+MAX_MANIFEST = 5 * 1024 * 1024
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
@@ -62,10 +68,6 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
-
-
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     sample = execute(PRODUCT["sample"])["result"]
@@ -75,7 +77,7 @@ def landing(request: Request):
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
     draft = None
-    vals = {}
+    vals: dict[str, str] = {}
     draft_id = request.query_params.get("draft")
     if draft_id:
         rec = store.get(draft_id)
@@ -87,26 +89,57 @@ def workbench(request: Request):
     })
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
-    form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+async def _read_manifest(upload: UploadFile | None) -> str:
+    if upload is None or not getattr(upload, "filename", ""):
+        raise DomainError("请上传期望清单 CSV")
+    name = Path(upload.filename or "manifest.csv").name
+    if not name.lower().endswith(".csv"):
+        raise DomainError("期望清单必须是 .csv")
+    raw = await upload.read()
+    if len(raw) > MAX_MANIFEST:
+        raise DomainError("期望清单超过 5 MB 限制")
     try:
-        data = execute(fields)
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise DomainError("期望清单不是 UTF-8 文本") from exc
+    if not text.strip():
+        raise DomainError("期望清单为空")
+    return text
+
+
+async def _save_zip(upload: UploadFile | None) -> tuple[Path, str]:
+    if upload is None or not getattr(upload, "filename", ""):
+        raise DomainError("请上传备份 ZIP")
+    name = Path(upload.filename or "backup.zip").name
+    if not name.lower().endswith(".zip"):
+        raise DomainError("只接受 .zip 备份文件")
+    raw = await upload.read()
+    if len(raw) > MAX_ZIP:
+        raise DomainError("ZIP 超过 50 MB 限制")
+    if raw[:2] != b"PK":
+        raise DomainError("文件头不是 ZIP")
+    target = UPLOAD_DIR / f"{uuid4().hex[:12]}.zip"
+    target.write_bytes(raw)
+    try:
+        archive.inspect_zip(target)
+    except Exception as exc:
+        target.unlink(missing_ok=True)
+        raise DomainError(f"ZIP 无法恢复：{exc}") from exc
+    return target, name
+
+
+@app.post("/app/run")
+async def run_product(request: Request,
+                      backup: UploadFile | None = File(None, alias="backup"),
+                      manifest: UploadFile | None = File(None, alias="manifest")):
+    try:
+        zip_path, zip_name = await _save_zip(backup)
+        manifest_text = await _read_manifest(manifest)
+        data = service.restore(zip_path, manifest_text, zip_name)
         store.save("restore-check", data["status"], data["fields"], data["result"], data["id"])
     except DomainError as exc:
         return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("restore-check", 6), "draft": None, "error": str(exc),
+            "values": {}, "records": store.list("restore-check", 6), "draft": None, "error": str(exc),
         }, status_code=400)
     return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
 
@@ -142,12 +175,33 @@ def export_csv(record_id: str):
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
 
 
+@app.get("/app/records/{record_id}/download.zip")
+def download_zip(record_id: str):
+    rec = store.get(record_id)
+    if rec is None or rec["result"].get("kind") != "restore-report":
+        return PlainTextResponse("恢复副本不存在", status_code=404)
+    path = Path(rec["fields"].get("artifact_path", ""))
+    if not path.is_file():
+        return PlainTextResponse("恢复副本文件已丢失", status_code=404)
+    return FileResponse(path, media_type="application/zip", filename="restored-files.zip")
+
+
+@app.get("/files/{path:path}")
+def serve_file(path: str):
+    base = (ROOT / "data").resolve()
+    target = (base / path).resolve()
+    if not str(target).startswith(str(base)) or not target.is_file():
+        return PlainTextResponse("文件不存在", status_code=404)
+    return FileResponse(target)
+
+
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)
 def record_detail(request: Request, record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
+    template = "restore_record.html" if rec["result"].get("kind") == "restore-report" else "record.html"
+    return TEMPLATES.TemplateResponse(request, template, {"rec": rec})
 
 
 def _markdown(rec: dict[str, Any]) -> str:

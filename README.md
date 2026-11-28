@@ -1,20 +1,25 @@
 # Restore Check
 
-**恢复核验。清单与恢复目录逐文件比对路径和 SHA-256；缺文件、内容不符和未覆盖项分开列，重复可复现。**
+**恢复核验。上传备份 ZIP 与期望清单，在隔离目录真实解压，按落盘文件字节计算 SHA-256；一致、缺失、内容变更和额外文件分开列。**
 
-Restore Check 只解决一个明确时刻：备份能不能用，跑一次才算。 输入是用户手里的真实清单，输出是一份能带走、能复核的单。
+Restore Check 只回答一个时刻：这份备份能不能恢复。输入是用户手里的真实备份包和清单，输出是一份能带走、能复核的逐文件报告与恢复副本。
 
 ## 真实样例
 
-点开应用可一键填入内置样例，得到：`2 个问题`。
+工作台可下载样例 `restore-backup.zip` 与 `restore-manifest.csv`，上传后得到：
 
-内置样例由本地规则计算，不是效果图；落地页、工作台结果和导出文件使用同一份 `run()` 返回值。
+- 6 个文件
+- 4 个一致
+- 1 个内容变更（`config/settings.json`）
+- 1 个缺失（`LICENSE`）
+- 1 个额外文件（`notes/private.txt`）
+
+样例不是静态效果图：页面、报告 CSV 和下载的恢复副本都来自同一次真实解压与哈希计算。
 
 ## 跑起来
 
 ```powershell
 uv sync --locked
-uv run python -m restore_check demo
 uv run python -m restore_check web --port 8000
 ```
 
@@ -22,33 +27,35 @@ uv run python -m restore_check web --port 8000
 
 ## 主流程
 
-1. 导入清单与恢复结果
-2. 逐文件校验
-3. 导出核验报告
+1. 上传备份 ZIP 与期望清单 CSV
+2. 预检 ZIP 路径和大小，在 `data/restores/<record-id>/root` 隔离目录解压
+3. 对每个实际文件流式计算 SHA-256
+4. 与清单比对：一致 / 缺失 / 内容变更；清单外文件列为额外
+5. 下载恢复副本 ZIP、报告 CSV 或 Markdown
 
-字段要求见工作台内占位提示；提交后会检查缺列、重复、负数、非法日期或关系断点，错误回到表单并指出具体项。
+清单必须包含 `path,sha256` 两列，SHA-256 为 64 位小写十六进制。ZIP 上限 50 MB 解压总量、200 个文件；含 `..`、绝对路径、符号链接或重复路径的包会被拒绝，不会写进隔离目录。
 
 ## 页面
 
 | 页面 | 路径 | 用途 |
 | --- | --- | --- |
 | 落地页 | `/` | 用途、真实结果、开始入口 |
-| 工作台 | `/app` | 输入、样例、最近处理 |
-| 记录列表 | `/app/records` | 历史结果 |
-| 结果详情 | `/app/records/{id}` | 指标、逐项表、异常、原始输入 |
-| CSV / Markdown | `/app/records/{id}.csv`、`.md` | 可复核导出 |
-| AI 助手 | `/app/assistant` | 文本 → 字段草稿，用户确认 |
-| 个人主页 | `/app/me` | 本机身份与偏好 |
-| 设置 | `/app/settings` | 显示名、默认单位、模型配置 |
+| 工作台 | `/app` | 上传 ZIP 与清单、下载样例、最近处理 |
+| 记录列表 | `/app/records` | 历史报告 |
+| 结果详情 | `/app/records/{id}` | 指标、逐文件核验、下载恢复副本 |
+| 恢复副本 | `/app/records/{id}/download.zip` | 隔离目录中的实际文件重打包 |
+| CSV / Markdown | `/app/records/{id}.csv`、`.md` | 完整 SHA-256 的可复核导出 |
+| AI 助手 | `/app/assistant` | 文本 → 候选字段，用户确认 |
+| 个人主页 / 设置 | `/app/me`、`/app/settings` | 本机身份与模型配置 |
 | 帮助 | `/help` | 数据位置、失败恢复 |
 
 ## AI 边界
 
-助手通过 OpenAI 兼容的 `/chat/completions` 提取字段候选，每条标“待确认”；保存仍走原表单校验。未配置、鉴权失败、限流、超时或 JSON 不合法时保留原文，用户可手填继续；不再用本地规则假装 AI。模型设置页 `/app/settings/ai` 支持保存、替换、删除 Key 和主动测试连接；Key 以 Fernet 密文本机保存，页面只显示末四位。真实模型连接待用户用自己的 Key 验证，CI 不调用第三方模型。
+本仓的核心输入是 ZIP 和清单文件，AI 不能代替用户生成真实备份。助手只对文本类元数据提取候选字段，每条标“待确认”；保存仍走原表单校验。未配置、鉴权失败、限流、超时或 JSON 不合法时保留原文，用户可上传文件继续；不再用本地规则假装 AI。模型设置页 `/app/settings/ai` 支持保存、替换、删除 Key 和主动测试连接；Key 以 Fernet 密文本机保存，页面只显示末四位。真实模型连接待用户用自己的 Key 验证，CI 不调用第三方模型。
 
 ## 工程
 
-FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3.10。分层为 `domain/`、`app/`、`ports/`、`adapters/`、`iface/`；Web 与 CLI 共用 `app/service.execute`。
+FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3.10。分层为 `domain/`、`app/`、`ports/`、`adapters/`、`iface/`；Web 与 CLI 共用 `app/service`。
 
 ```powershell
 uv run ruff check .
@@ -59,8 +66,9 @@ uv run alembic upgrade head
 ## 已知边界
 
 - 本地单机版，无多用户登录；身份与偏好存 `data/settings.json`。
-- 样例只覆盖一条主流程；真实用户试用与收费假设尚未验证。
-- 上传附件入口只保留字段，当前不保存原始文件。
+- 恢复只覆盖 ZIP 形态的备份；不处理加密 ZIP、分卷 ZIP 或数据库原生备份。
+- 解压与哈希在本机完成，大包会受 50 MB / 200 文件上限约束。
+- 真实用户试用与收费假设尚未验证；本轮没有真实模型 Key，CI 使用模拟响应。
 
 ## 许可
 
@@ -72,10 +80,11 @@ MIT。作者署名 shiyi。
 
 ![工作台 1280](assets/shots/restore-check-workbench-1280.png)
 
+![结果 1280](assets/shots/restore-check-result-1280.png)
+
 ![结果 390](assets/shots/restore-check-result-390.png)
 
-![工作台 360](assets/shots/restore-check-workbench-360.png)
+![异常 390](assets/shots/restore-check-blocked-390.png)
 
 - 桌面工作台 1280、平板 768、手机 390 / 360 均已跑主流程。
-- 结果页、设置页各有一张手机截图，导出与设置保存由测试覆盖。
-- 全部截图见 `assets/shots/`。
+- 结果页四宽度、路径穿越异常页一张；全部截图见 `assets/shots/`。

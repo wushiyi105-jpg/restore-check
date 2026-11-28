@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ rec.result.title }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app">← 回到恢复台</a>
+  <header class="detail-head">
+    <div>
+      <span class="eyebrow">隔离恢复 · {{ rec.created_at[:16].replace('T',' ') }}</span>
+      <h1>{{ rec.result.title }}</h1>
+      <p class="deck">{{ rec.result.summary }}</p>
+    </div>
+    <span class="status-badge {{ 'draft' if rec.result.status != 'ok' else 'ok' }}">{{ '需处理' if rec.result.status != 'ok' else '全部一致' }}</span>
+  </header>
+
+  <section class="metrics restore-metrics">
+    {% for m in rec.result.metrics %}
+      <div class="metric {{ m.tone|default('') }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>
+    {% endfor %}
+  </section>
+
+  <div class="detail-grid restore-detail">
+    <section class="pad report-pad">
+      <div class="preview-toolbar">
+        <div><span class="eyebrow">实际文件</span><h2>逐文件核验</h2></div>
+        <span class="report-note">SHA-256 由隔离目录内文件重新计算</span>
+      </div>
+      <div class="mini-table report-table">
+        <table>
+          <thead><tr><th>路径</th><th>期望 SHA-256</th><th>实际 SHA-256</th><th>字节</th><th>结论</th></tr></thead>
+          <tbody>
+          {% for row in rec.result.sections[0].rows %}
+            <tr>
+              <td class="path-cell" data-label="路径">{{ row[0] }}</td>
+              <td data-label="期望"><code class="hash" title="{{ row[1] }}">{{ row[1][:12] }}…{{ row[1][-8:] }}</code></td>
+              <td data-label="实际">{% if row[2] == '—' %}<span class="dash">—</span>{% else %}<code class="hash" title="{{ row[2] }}">{{ row[2][:12] }}…{{ row[2][-8:] }}</code>{% endif %}</td>
+              <td data-label="字节">{{ row[3] }}</td>
+              <td data-label="结论"><span class="result-tag {% if row[4] == '一致' %}ok{% elif row[4] == '内容变更' %}warn{% elif row[4] == '额外' %}extra{% else %}bad{% endif %}">{{ row[4] }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">同一路径的期望值与实际值不同即“内容变更”；清单有、恢复目录没有即“缺失”；目录有、清单没有计入“额外”。</p>
+    </section>
+
+    <aside class="side detail-side">
+      <span class="eyebrow">下一步</span>
+      <h2 class="side-title">下载恢复副本与报告</h2>
+      <p class="side-copy">恢复副本是隔离目录里的实际文件重新打包；报告 CSV 保留完整 SHA-256。</p>
+      <a class="btn" href="{{ rec.result.download }}">下载 restored-files.zip</a>
+      <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出报告 CSV</a>
+      <a class="btn ghost" href="/app/records/{{ rec.id }}.md">导出报告 Markdown</a>
+
+      <div class="source-kv">
+        <div><b>源文件</b><span>{{ rec.fields.backup_name }}</span></div>
+        <div><b>隔离目录</b><span>{{ rec.result.restore.root }}</span></div>
+        <div><b>文件数</b><span>{{ rec.result.restore.zip_files }}</span></div>
+        <div><b>记录</b><span>{{ rec.id }}</span></div>
+      </div>
+
+      <div class="side-sect">
+        <span class="eyebrow">差异</span>
+        <ul class="bullet">
+          {% for item in rec.result.sections[1]['items'] %}<li>{{ item }}</li>{% endfor %}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

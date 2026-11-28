@@ -1,7 +1,6 @@
 from fastapi.testclient import TestClient
 
 from restore_check.iface import web
-from restore_check.iface.config import PRODUCT
 from restore_check.iface.settings_store import SettingsStore
 from restore_check.ports.model_client import ModelError
 
@@ -76,7 +75,7 @@ def test_draft_applies_to_form_and_can_be_saved(tmp_path, monkeypatch):
     store = _store(tmp_path)
     store.save_ai("https://example.com/v1", "fake-model", "sk-test-1234")
     monkeypatch.setattr(web, "settings_store", store)
-    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel(PRODUCT["sample"]))
+    monkeypatch.setattr(web, "build_model_client", lambda config: FakeModel({"backup_name": "restore-backup.zip", "manifest_name": "restore-manifest.csv"}))
     client = TestClient(web.app)
     response = client.post("/app/assistant", data={"text": "样例原文"})
     assert response.status_code == 200
@@ -85,6 +84,12 @@ def test_draft_applies_to_form_and_can_be_saved(tmp_path, monkeypatch):
     assert match, response.text
     filled = client.get(f"/app?draft={match.group(1)}")
     assert filled.status_code == 200
-    assert str(PRODUCT["sample"][PRODUCT["fields"][0]["name"]]) in filled.text
-    saved = client.post("/app/run", data=PRODUCT["sample"], follow_redirects=False)
+    assert "已带入 AI 助手草稿" in filled.text
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    saved = client.post("/app/run", files=[
+        ("backup", ("restore-backup.zip", (root / "static/samples/restore-backup.zip").read_bytes(), "application/zip")),
+        ("manifest", ("restore-manifest.csv", (root / "static/samples/restore-manifest.csv").read_bytes(), "text/csv")),
+    ], follow_redirects=False)
     assert saved.status_code == 303

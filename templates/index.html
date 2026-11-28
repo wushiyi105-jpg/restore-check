@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} 工作台{% endblock %}
+{% block title %}{{ p.name }} · 恢复台{% endblock %}
 {% block body %}
 <main class="shell">
   <section class="hero small">
@@ -10,34 +10,73 @@
   </section>
 
   {% if records %}
-<section class="current-strip"><div><span class="eyebrow">最近处理</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:10] }}</span></section>
-{% endif %}
+  <section class="current-strip"><div><span class="eyebrow">最近一次</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:16].replace('T',' ') }}</span></section>
+  {% endif %}
 
-  <div class="workspace">
-    <section class="pad">
+  <div class="workspace restore-workspace">
+    <section class="pad restore-pad">
       {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-      {% if draft %}<div class="draftbar">已带入 AI 助手草稿；确认字段后再执行。<a href="/app">清掉</a></div>{% endif %}
-      <form method="post" action="/app/run" enctype="multipart/form-data">
-        {% for f in p.fields %}
-          {% if f.type == "file" %}
-            <label class="field"><span>{{ f.label }}</span><input type="file" name="{{ f.name }}" {% if f.multiple %}multiple{% endif %} accept="{{ f.accept|default('') }}"></label>
-          {% else %}
-            <label class="field"><span>{{ f.label }}</span><textarea name="{{ f.name }}" rows="{{ f.rows|default(4) }}" placeholder="{{ f.placeholder|default('') }}">{{ values.get(f.name,'') }}</textarea></label>
-          {% endif %}
-        {% endfor %}
-        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button>
-        <a class="btn ghost" href="/app/assistant">让 AI 帮我填</a></div>
-        <p class="fine">结果由本地规则复算；样例和真实资料都保留在记录里，可区分。</p>
+      {% if draft %}<div class="draftbar">已带入 AI 助手草稿；本仓需要 ZIP 和清单文件，请上传后执行。<a href="/app">清掉</a></div>{% endif %}
+      <div class="restore-intro">
+        <span class="eyebrow">Step 01 · 两个输入</span>
+        <h2>把备份真正解开一次</h2>
+        <p>源 ZIP 只在本机隔离目录解压；期望清单里的 SHA-256 和实际文件逐字节计算出的 SHA-256 比对。不是读一遍 CSV 就对答案。</p>
+      </div>
+      <form method="post" action="/app/run" enctype="multipart/form-data" class="restore-form">
+        <div class="upload-grid">
+          <label class="upload-card" data-kind="zip">
+            <input type="file" name="backup" accept="application/zip,.zip" required>
+            <span class="file-icon">ZIP</span>
+            <span class="upload-kicker">备份包</span>
+            <b>选择 ZIP</b>
+            <small>≤ 50 MB 解压总量 · ≤ 200 文件</small>
+          </label>
+          <label class="upload-card" data-kind="csv">
+            <input type="file" name="manifest" accept="text/csv,.csv" required>
+            <span class="file-icon">CSV</span>
+            <span class="upload-kicker">期望清单</span>
+            <b>选择 manifest.csv</b>
+            <small>path,sha256 · 64 位小写十六进制</small>
+          </label>
+        </div>
+        <div class="actionline">
+          <button class="btn" type="submit">{{ p.action }}</button>
+          <a class="btn ghost" href="/static/samples/restore-backup.zip" download>下载样例 ZIP</a>
+          <a class="btn ghost" href="/static/samples/restore-manifest.csv" download>下载样例清单</a>
+          <a class="btn ghost" href="/app/records">查看历史报告</a>
+        </div>
+        <p class="fine">样例包含 6 个文件：4 个一致、1 个内容变更、1 个不在清单（额外）；清单另列 1 个缺失。用它一单就能看到四种结论。</p>
       </form>
+      <div class="deliverables">
+        <span class="eyebrow">这一单会留下</span>
+        <div class="deliv-grid">
+          <div><b>恢复副本 ZIP</b><span>隔离目录里的文件原样重打包，可下载复核。</span></div>
+          <div><b>逐文件报告 CSV</b><span>保留完整 64 位 SHA-256，不用短哈希替代。</span></div>
+          <div><b>可回查目录</b><span>data/restores/&lt;id&gt;/root 留在本机，便于复验。</span></div>
+        </div>
+      </div>
     </section>
 
-    <aside class="side">
-      <span class="eyebrow">最近处理</span>
-{% if records %}
+    <aside class="side restore-side">
+      <span class="eyebrow">隔离区</span>
+      <div class="isolation-card">
+        <div class="iso-head"><b>data/restores/</b><span>每次新建</span></div>
+        <div class="iso-path">&lt;record-id&gt;/root/</div>
+        <p>解压后先拒绝 `..`、绝对路径和符号链接；哈希只从落盘文件计算。</p>
+      </div>
+      <span class="eyebrow">报告会怎么分</span>
+      <div class="status-legend">
+        <div><i class="dot ok"></i><b>一致</b><span>SHA-256 相同</span></div>
+        <div><i class="dot warn"></i><b>内容变更</b><span>同名但字节变了</span></div>
+        <div><i class="dot bad"></i><b>缺失</b><span>清单有、目录没有</span></div>
+        <div><i class="dot extra"></i><b>额外</b><span>目录有、清单没有</span></div>
+      </div>
+      <span class="eyebrow recent-head">最近处理</span>
+      {% if records %}
         {% for r in records %}
-          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
+          <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:54] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
         {% endfor %}
-      {% else %}<p class="empty">还没有记录。先用样例跑一单。</p>{% endif %}
+      {% else %}<p class="empty">还没有报告。用样例 ZIP 跑第一单。</p>{% endif %}
       <a class="side-link" href="/app/records">全部记录 →</a>
     </aside>
   </div>
@@ -45,12 +84,12 @@
 {% endblock %}
 {% block scripts %}
 <script>
-const sample = {{ p.sample|tojson }};
-document.getElementById('fill-sample')?.addEventListener('click', () => {
-  for (const [k, v] of Object.entries(sample)) {
-    const el = document.querySelector(`[name="${k}"]`);
-    if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
-  }
-});
+for (const input of document.querySelectorAll('.upload-card input[type=file]')) {
+  input.addEventListener('change', () => {
+    const card = input.closest('.upload-card');
+    const name = input.files?.[0]?.name;
+    if (name) { card.classList.add('has-file'); card.querySelector('b').textContent = name; }
+  });
+}
 </script>
 {% endblock %}

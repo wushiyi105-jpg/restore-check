@@ -13,9 +13,14 @@
     <span class="eyebrow">真实样例的结果</span>
     <h2>{{ sample.title }}</h2>
     <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+    <div class="metrics landing-metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
     {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+      <div class="mini-table landing-table"><table><thead><tr><th>路径</th><th>结论</th><th>实际 SHA-256</th></tr></thead><tbody>
+      {% for row in section.rows %}<tr>
+        <td class="path-cell">{{ row[0] }}</td>
+        <td><span class="result-tag {% if row[4] == '一致' %}ok{% elif row[4] == '内容变更' %}warn{% elif row[4] == '额外' %}extra{% else %}bad{% endif %}">{{ row[4] }}</span></td>
+        <td>{% if row[2] == '—' %}<span class="dash">—</span>{% else %}<code class="hash" title="{{ row[2] }}">{{ row[2][:12] }}…{{ row[2][-8:] }}</code>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
     {% endfor %}
     <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
   </section>

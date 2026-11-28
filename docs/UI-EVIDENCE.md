@@ -1,27 +1,29 @@
 # UI 证据
 
-本仓 8 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取。
+本仓 v0.1.2 的 11 张真实浏览器截图，均由 Playwright 驱动 Chrome、按 CSS 视口尺寸截取；输入是真实 ZIP 与清单，不是静态样张。
 
 | 文件 | 视口 | 页面 |
 | --- | --- | --- |
 | `assets/shots/restore-check-landing-1280.png` | 1280×900 | 落地页 |
-| `assets/shots/restore-check-workbench-1280.png` | 1280×900 | 工作台 |
-| `assets/shots/restore-check-workbench-768.png` | 768×900 | 工作台 |
-| `assets/shots/restore-check-workbench-390.png` | 390×900 | 工作台 |
-| `assets/shots/restore-check-workbench-360.png` | 360×900 | 工作台 |
-| `assets/shots/restore-check-result-1280.png` | 1280×900 | 结果详情 |
-| `assets/shots/restore-check-result-390.png` | 390×900 | 结果详情 |
-| `assets/shots/restore-check-settings-390.png` | 390×900 | 设置 |
+| `assets/shots/restore-check-workbench-1280.png` | 1280×900 | 恢复台 |
+| `assets/shots/restore-check-workbench-768.png` | 768×900 | 恢复台 |
+| `assets/shots/restore-check-workbench-390.png` | 390×900 | 恢复台 |
+| `assets/shots/restore-check-workbench-360.png` | 360×900 | 恢复台 |
+| `assets/shots/restore-check-result-1280.png` | 1280×900 | 恢复报告 |
+| `assets/shots/restore-check-result-768.png` | 768×900 | 恢复报告 |
+| `assets/shots/restore-check-result-390.png` | 390×900 | 恢复报告 |
+| `assets/shots/restore-check-result-360.png` | 360×900 | 恢复报告 |
+| `assets/shots/restore-check-blocked-390.png` | 390×900 | 路径穿越被拒 |
+| `assets/shots/restore-check-settings-390.png` | 390×900 | 模型设置 |
 
 ## 已核对的交互
 
-- 工作台点「填入样例」后提交，落结果页；同一份结果供页面与 CSV / Markdown 导出。
-- 结果页保留输入回看、异常清单和导出按钮。
-- 设置页显示身份、默认单位与模型 Key 掩码；保存路径为 `data/settings.json`。
-- 360 / 390 下主按钮 48px 高，表格可横滑，正文不横向溢出。
+- 上传 `static/samples/restore-backup.zip` 与 `restore-manifest.csv`，真实跳到恢复报告；6 个文件、5 种结论（一致 4 / 内容变更 1 / 缺失 1 / 额外 1 / 文件 6）。
+- 结果页的恢复副本下载来自 `data/artifacts/<id>-restored.zip`，报告 CSV 保留完整 64 位 SHA-256。
+- 390 / 360 下逐文件表改为纵向卡片，路径、期望、实际、字节、结论全部可见，不依赖横向滑动。
+- 异常场景上传带 `../secret.txt` 的 ZIP，服务端在解压前拒绝，页面显示“ZIP 路径不安全”。
 
 ## 未覆盖
 
 - 真实用户试用、真实模型连接、弱网和手机键盘展开仍需实测。
-> **v0.1.1 证据边界**：本文件中的截图来自 v0.1.0 主布局，仅用于产品结构参考；v0.1.1 新增的模型设置页与 AI 助手页尚未重截。不要把旧截图当作 v0.1.1 的 UI 验收证据。真实模型连接和真实用户试用均未进行。
-
+- 本轮没有真实模型 Key；CI 只验证模拟响应与离线样例。
