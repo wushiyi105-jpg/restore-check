@@ -22,7 +22,8 @@
         <h2>把备份真正解开一次</h2>
         <p>源 ZIP 只在本机隔离目录解压；期望清单里的 SHA-256 和实际文件逐字节计算出的 SHA-256 比对。不是读一遍 CSV 就对答案。</p>
       </div>
-      <form method="post" action="/app/run" enctype="multipart/form-data" class="restore-form">
+      <form method="post" action="/app/run" enctype="multipart/form-data" class="restore-form" id="restoreForm">
+        <div id="form-error" class="alert" role="alert" aria-live="polite" hidden></div>
         <div class="upload-grid">
           <label class="upload-card" data-kind="zip">
             <input type="file" name="backup" accept="application/zip,.zip" required>
@@ -40,7 +41,7 @@
           </label>
         </div>
         <div class="actionline">
-          <button class="btn" type="submit">{{ p.action }}</button>
+          <button class="btn" id="runButton" type="submit">{{ p.action }}</button>
           <a class="btn ghost" href="/static/samples/restore-backup.zip" download>下载样例 ZIP</a>
           <a class="btn ghost" href="/static/samples/restore-manifest.csv" download>下载样例清单</a>
           <a class="btn ghost" href="/app/records">查看历史报告</a>
@@ -89,6 +90,37 @@ for (const input of document.querySelectorAll('.upload-card input[type=file]')) 
     const card = input.closest('.upload-card');
     const name = input.files?.[0]?.name;
     if (name) { card.classList.add('has-file'); card.querySelector('b').textContent = name; }
+  });
+}
+
+const form = document.getElementById('restoreForm');
+const runButton = document.getElementById('runButton');
+const errorBox = document.getElementById('form-error');
+if (form && runButton && errorBox) {
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const original = runButton.textContent;
+    runButton.disabled = true;
+    runButton.textContent = '正在恢复…';
+    form.setAttribute('aria-busy', 'true');
+    errorBox.hidden = true;
+    errorBox.textContent = '';
+    try {
+      const response = await fetch(form.action, { method: 'POST', body: new FormData(form), redirect: 'follow' });
+      if (response.ok) { window.location.assign(response.url); return; }
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      errorBox.textContent = doc.querySelector('.alert')?.textContent.trim() || '提交失败，请检查两个输入。';
+      errorBox.hidden = false;
+    } catch (error) {
+      errorBox.textContent = '网络中断，ZIP 和清单仍在表单里；恢复网络后直接点同一按钮重试。';
+      errorBox.hidden = false;
+    } finally {
+      runButton.disabled = false;
+      runButton.textContent = original;
+      form.removeAttribute('aria-busy');
+    }
   });
 }
 </script>

@@ -132,12 +132,16 @@ async def _save_zip(upload: UploadFile | None) -> tuple[Path, str]:
 async def run_product(request: Request,
                       backup: UploadFile | None = File(None, alias="backup"),
                       manifest: UploadFile | None = File(None, alias="manifest")):
+    zip_path: Path | None = None
     try:
-        zip_path, zip_name = await _save_zip(backup)
+        # 先校验清单，再落 ZIP；清单不合法时不会产生上传文件或恢复目录。
         manifest_text = await _read_manifest(manifest)
+        zip_path, zip_name = await _save_zip(backup)
         data = service.restore(zip_path, manifest_text, zip_name)
         store.save("restore-check", data["status"], data["fields"], data["result"], data["id"])
-    except DomainError as exc:
+    except (DomainError, archive.ArchiveError) as exc:
+        if zip_path is not None:
+            zip_path.unlink(missing_ok=True)
         return TEMPLATES.TemplateResponse(request, "index.html", {
             "values": {}, "records": store.list("restore-check", 6), "draft": None, "error": str(exc),
         }, status_code=400)
@@ -190,7 +194,7 @@ def download_zip(record_id: str):
 def serve_file(path: str):
     base = (ROOT / "data").resolve()
     target = (base / path).resolve()
-    if not str(target).startswith(str(base)) or not target.is_file():
+    if not target.is_relative_to(base) or not target.is_file():
         return PlainTextResponse("文件不存在", status_code=404)
     return FileResponse(target)
 

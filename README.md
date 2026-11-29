@@ -28,12 +28,12 @@ uv run python -m restore_check web --port 8000
 ## 主流程
 
 1. 上传备份 ZIP 与期望清单 CSV
-2. 预检 ZIP 路径和大小，在 `data/restores/<record-id>/root` 隔离目录解压
+2. 先校验清单和 ZIP 路径、类型、Windows 目标冲突及 200 文件/50 MB 配额，通过后才在 `data/restores/<record-id>/root` 隔离目录解压
 3. 对每个实际文件流式计算 SHA-256
 4. 与清单比对：一致 / 缺失 / 内容变更；清单外文件列为额外
 5. 下载恢复副本 ZIP、报告 CSV 或 Markdown
 
-清单必须包含 `path,sha256` 两列，SHA-256 为 64 位小写十六进制。ZIP 上限 50 MB 解压总量、200 个文件；含 `..`、绝对路径、符号链接或重复路径的包会被拒绝，不会写进隔离目录。
+清单必须包含 `path,sha256` 两列，SHA-256 为 64 位小写十六进制。ZIP 上限 50 MB 解压总量、200 个文件；含 `..`、绝对路径、符号链接、重复路径、Windows 保留名或大小写/文件目录冲突的包会被拒绝，不会写进隔离目录。清单或 ZIP 失败会清理本次上传、恢复目录和恢复副本，之前成功的报告保留。
 
 ## 页面
 
@@ -59,7 +59,8 @@ FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3
 
 ```powershell
 uv run ruff check .
-uv run pytest
+uv run mypy restore_check
+uv run pytest --cov=restore_check
 uv run alembic upgrade head
 ```
 
@@ -72,19 +73,24 @@ uv run alembic upgrade head
 
 ## 许可
 
-MIT。作者署名 shiyi。
+MIT。
 
 ## 界面证据
 
-以下为本机实跑、Playwright + Chrome 无头截图的真实页面，不是效果图：
+以下为本机实跑、Playwright + Edge 无头截图的真实页面，不是效果图；同一提交 `v0.1.3` 共 13 张截图和 1 段 390 宽流程录屏：
 
-![工作台 1280](assets/shots/restore-check-workbench-1280.png)
+![工作台 1280](assets/shots/restore-check-v0.1.3-workbench-1280.png)
 
-![结果 1280](assets/shots/restore-check-result-1280.png)
+![结果 1280](assets/shots/restore-check-v0.1.3-result-1280.png)
 
-![结果 390](assets/shots/restore-check-result-390.png)
+![结果 390](assets/shots/restore-check-v0.1.3-result-390.png)
 
-![异常 390](assets/shots/restore-check-blocked-390.png)
+![慢网重试 390](assets/shots/restore-check-v0.1.3-retry-error-390.png)
 
-- 桌面工作台 1280、平板 768、手机 390 / 360 均已跑主流程。
-- 结果页四宽度、路径穿越异常页一张；全部截图见 `assets/shots/`。
+- 桌面工作台 1280、手机 390 / 360 均已跑真实上传、隔离解压和报告下载。
+- 结果页先列核验范围与差异，点击单条异常可看完整期望/实际 SHA-256；390 宽也一样。
+- 慢网/断网：CDP 限速 900ms，首次 POST 断网失败，表单保留文件，恢复网络后同一按钮重试成功；录屏见 `assets/restore-check-v0.1.3-flow-390.webm`。
+
+## 作者
+
+大钊 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17382987315

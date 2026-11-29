@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -23,17 +24,24 @@ def _now() -> str:
 
 def restore(backup: Path, manifest_text: str, backup_name: str) -> dict[str, Any]:
     record_id = uuid4().hex[:12]
-    root = RESTORE_DIR / record_id / "root"
+    record_dir = RESTORE_DIR / record_id
+    root = record_dir / "root"
+    zip_path = ARTIFACT_DIR / f"{record_id}-restored.zip"
+    # 清单先校验；清单不合法时连隔离目录都不创建，也不碰此前成功记录。
+    manifest = parse_manifest(manifest_text)
     if root.exists():
         raise DomainError("隔离目录已存在，请重试")
-    files = archive.safe_extract(backup, root)
-    actual = archive.hash_tree(root)
-    if not actual:
-        raise DomainError("恢复目录为空")
-    manifest = parse_manifest(manifest_text)
-    result = compare(manifest, actual)
-    zip_path = ARTIFACT_DIR / f"{record_id}-restored.zip"
-    zip_info = archive.create_zip(root, zip_path)
+    try:
+        files = archive.safe_extract(backup, root)
+        actual = archive.hash_tree(root)
+        if not actual:
+            raise DomainError("恢复目录为空")
+        result = compare(manifest, actual)
+        zip_info = archive.create_zip(root, zip_path)
+    except Exception:
+        shutil.rmtree(record_dir, ignore_errors=True)
+        zip_path.unlink(missing_ok=True)
+        raise
     status = "ok" if result["problems"] == 0 else "partial"
     summary = (f"隔离目录恢复 {len(files)} 个文件，按实际字节计算 SHA-256："
                f"{result['matched']} 个一致，{result['changed']} 个内容变更，"
@@ -57,6 +65,8 @@ def restore(backup: Path, manifest_text: str, backup_name: str) -> dict[str, Any
         "status": status,
         "metrics": metrics,
         "sections": sections,
+        "scope": ("核验范围：只比较期望清单里的路径与本次隔离目录实际落盘的文件；"
+                  "不验证备份来源、加密、业务可用性或未列入清单的外部系统。"),
         "restore": {
             "root": f"data/restores/{record_id}/root",
             "files": actual,

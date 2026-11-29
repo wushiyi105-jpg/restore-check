@@ -18,6 +18,30 @@
     {% endfor %}
   </section>
 
+  <section class="scope-card" aria-labelledby="scope-title">
+    <div class="scope-copy">
+      <span class="eyebrow">核验范围与差异</span>
+      <h2 id="scope-title">先看差异，再看整张表</h2>
+      <p>{{ rec.result.scope|default('核验范围：只比较期望清单里的路径与本次隔离目录实际落盘的文件；不验证备份来源、加密或业务可用性。') }}</p>
+    </div>
+    <div class="scope-diffs">
+      {% set ns = namespace(count=0) %}
+      {% for row in rec.result.sections[0].rows if row[4] != '一致' %}
+        {% set ns.count = ns.count + 1 %}
+        <button class="diff-item" type="button"
+          data-path="{{ row[0]|e }}" data-status="{{ row[4]|e }}"
+          data-expected="{{ row[1]|e }}" data-actual="{{ row[2]|e }}" data-size="{{ row[3]|e }}">
+          <span class="result-tag {% if row[4] == '内容变更' %}warn{% elif row[4] == '额外' %}extra{% else %}bad{% endif %}">{{ row[4] }}</span>
+          <code>{{ row[0] }}</code>
+          <span class="diff-cta">查看完整期望/实际</span>
+        </button>
+      {% endfor %}
+      {% if ns.count == 0 %}
+        <p class="scope-ok">本次清单与恢复目录全部一致，没有待处理差异。</p>
+      {% endif %}
+    </div>
+  </section>
+
   <div class="detail-grid restore-detail">
     <section class="pad report-pad">
       <div class="preview-toolbar">
@@ -26,7 +50,7 @@
       </div>
       <div class="mini-table report-table">
         <table>
-          <thead><tr><th>路径</th><th>期望 SHA-256</th><th>实际 SHA-256</th><th>字节</th><th>结论</th></tr></thead>
+          <thead><tr><th>路径</th><th>期望 SHA-256</th><th>实际 SHA-256</th><th>字节</th><th>结论</th><th>详情</th></tr></thead>
           <tbody>
           {% for row in rec.result.sections[0].rows %}
             <tr>
@@ -35,6 +59,11 @@
               <td data-label="实际">{% if row[2] == '—' %}<span class="dash">—</span>{% else %}<code class="hash" title="{{ row[2] }}">{{ row[2][:12] }}…{{ row[2][-8:] }}</code>{% endif %}</td>
               <td data-label="字节">{{ row[3] }}</td>
               <td data-label="结论"><span class="result-tag {% if row[4] == '一致' %}ok{% elif row[4] == '内容变更' %}warn{% elif row[4] == '额外' %}extra{% else %}bad{% endif %}">{{ row[4] }}</span></td>
+              <td data-label="详情">
+                <button class="row-detail" type="button"
+                  data-path="{{ row[0]|e }}" data-status="{{ row[4]|e }}"
+                  data-expected="{{ row[1]|e }}" data-actual="{{ row[2]|e }}" data-size="{{ row[3]|e }}">查看</button>
+              </td>
             </tr>
           {% endfor %}
           </tbody>
@@ -66,5 +95,47 @@
       </div>
     </aside>
   </div>
+
+  <dialog class="hash-dialog" id="hash-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <div><span class="eyebrow">单文件完整摘要</span><h2 id="dialog-title">核验详情</h2></div>
+      <form method="dialog"><button class="dialog-close" aria-label="关闭详情">×</button></form>
+    </div>
+    <dl class="dialog-kv">
+      <div><dt>路径</dt><dd id="dialog-path"></dd></div>
+      <div><dt>结论</dt><dd id="dialog-status"></dd></div>
+      <div><dt>期望 SHA-256</dt><dd id="dialog-expected" class="dialog-hash"></dd></div>
+      <div><dt>实际 SHA-256</dt><dd id="dialog-actual" class="dialog-hash"></dd></div>
+      <div><dt>字节</dt><dd id="dialog-size"></dd></div>
+    </dl>
+    <p class="fine">只核验本文件在隔离目录中的实际字节与期望清单是否一致；不证明备份来源、加密或业务可用性。</p>
+  </dialog>
 </main>
+{% endblock %}
+{% block scripts %}
+<script>
+const dialog = document.getElementById('hash-dialog');
+if (dialog) {
+  const fields = {
+    path: document.getElementById('dialog-path'),
+    status: document.getElementById('dialog-status'),
+    expected: document.getElementById('dialog-expected'),
+    actual: document.getElementById('dialog-actual'),
+    size: document.getElementById('dialog-size'),
+  };
+  for (const button of document.querySelectorAll('.diff-item, .row-detail')) {
+    button.addEventListener('click', () => {
+      fields.path.textContent = button.dataset.path || '—';
+      fields.status.textContent = button.dataset.status || '—';
+      fields.expected.textContent = button.dataset.expected || '—';
+      fields.actual.textContent = button.dataset.actual || '—';
+      fields.size.textContent = button.dataset.size || '—';
+      if (typeof dialog.showModal === 'function') { dialog.showModal(); } else { dialog.setAttribute('open', ''); }
+    });
+  }
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) { dialog.close(); }
+  });
+}
+</script>
 {% endblock %}
