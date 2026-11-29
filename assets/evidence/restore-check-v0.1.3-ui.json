@@ -1,0 +1,231 @@
+{
+  "code_sha": "3237a81eac4d78ae94c45c6b1dd3ff6a8fb6529b",
+  "base_url": "http://127.0.0.1:8042",
+  "captured_at": "2026-11-30T00:34:57.720428+08:00",
+  "desktop": {
+    "record_url": "http://127.0.0.1:8042/app/records/04e146f10317",
+    "record_id": "04e146f10317",
+    "scope_box": {
+      "x": 74,
+      "y": 440.765625,
+      "width": 1132,
+      "height": 186
+    },
+    "diff_count": 3,
+    "row_detail_box": {
+      "x": 786.046875,
+      "y": 840.453125,
+      "width": 44,
+      "height": 44
+    },
+    "dialog": {
+      "expected_len": 64,
+      "actual_len": 64,
+      "status": "内容变更"
+    },
+    "invalid_error": "第 2 行 sha256 必须是 64 位小写十六进制",
+    "csv": {
+      "path": "assets\\restore-check-v0.1.3-report.csv",
+      "bytes": 1023,
+      "sha256": "00eb0a05937067dd08136eda4b9e99d9680d99751469193934d11a55fcbb621d",
+      "status": 200
+    },
+    "md": {
+      "path": "assets\\restore-check-v0.1.3-report.md",
+      "bytes": 1595,
+      "sha256": "0417b4b7d65b28737f644d34028fad32a180a96287cb1f611d4e4a554bb70b29",
+      "status": 200
+    },
+    "restored_zip": {
+      "path": "assets\\restore-check-v0.1.3-restored.zip",
+      "bytes": 815,
+      "sha256": "72ec9bd6f2adf7f84f7c7141af5a2ecdf1260a113d6f37180d2b26d488bacb2d",
+      "status": 200
+    }
+  },
+  "mobile": {
+    "record_url": "http://127.0.0.1:8042/app/records/109b4063151d",
+    "record_id": "109b4063151d",
+    "busy_text": "正在恢复…",
+    "retry_error": "网络中断，ZIP 和清单仍在表单里；恢复网络后直接点同一按钮重试。",
+    "dialog": {
+      "expected_len": 64,
+      "actual_len": 64,
+      "status": "内容变更",
+      "path": "config/settings.json"
+    },
+    "video": {
+      "path": "assets\\restore-check-v0.1.3-flow-390.webm",
+      "bytes": 436354,
+      "sha256": "8738d41592ad070b0d0ccf2e7c6d41e889b6465c7cfaa26d0e3e69889a49ba7a"
+    },
+    "slow_mode": "CDP Network.emulateNetworkConditions latency=900ms; first POST made offline; retry online"
+  },
+  "focus": {
+    "shots": [
+      {
+        "name": "focus-390",
+        "path": "assets\\shots\\restore-check-v0.1.3-focus-390.png",
+        "bytes": 28697,
+        "sha256": "0e7f9a1d59a27222d0d15a37ee4d6822344ae978c65b50fe5e2ee9a7c26410c0",
+        "viewport": {
+          "width": 390,
+          "height": 520
+        }
+      }
+    ],
+    "measure": {
+      "active": "backup",
+      "visualViewport": 520,
+      "scale": 1,
+      "cardOutline": "solid"
+    }
+  },
+  "narrow": {
+    "shots": [
+      {
+        "name": "workbench-360",
+        "path": "assets\\shots\\restore-check-v0.1.3-workbench-360.png",
+        "bytes": 143114,
+        "sha256": "0c43c89f491b5a8e6355c4a4fba7b17c7976d6a9030f90c747f42475cd1822cb",
+        "viewport": {
+          "width": 360,
+          "height": 740
+        }
+      }
+    ]
+  },
+  "shots": [
+    {
+      "name": "workbench-1280",
+      "path": "assets\\shots\\restore-check-v0.1.3-workbench-1280.png",
+      "bytes": 139942,
+      "sha256": "22da3d674d9b0e24ef141d216e3aacd1f84c00fe1dd3765e38bb9c03776aaef4",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "result-1280",
+      "path": "assets\\shots\\restore-check-v0.1.3-result-1280.png",
+      "bytes": 129723,
+      "sha256": "0c1eed84d7774808d9e92c7445d8ee8f5ad5d0cc075950490c769aa2629d6374",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "dialog-changed-1280",
+      "path": "assets\\shots\\restore-check-v0.1.3-dialog-changed-1280.png",
+      "bytes": 105975,
+      "sha256": "f1230b62289035f2479b40f96b6a392ee7e8d5a8abb6497d08d7b8ac157583de",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "settings-1280",
+      "path": "assets\\shots\\restore-check-v0.1.3-settings-1280.png",
+      "bytes": 42651,
+      "sha256": "0cb1d2cce4a0d7a83c3f1b2a8e7a63ff10182aefd92dcd8c41804cd15d9bdea3",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "invalid-manifest-1280",
+      "path": "assets\\shots\\restore-check-v0.1.3-invalid-manifest-1280.png",
+      "bytes": 124467,
+      "sha256": "9d017b7536ba3b0acb003fcc6f5f7ab085da0bbd301755ed6c1ba52db81ba239",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      }
+    },
+    {
+      "name": "workbench-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-workbench-390.png",
+      "bytes": 132161,
+      "sha256": "03a311c5e55e03e7f861b842ce2e18dd71e419f2224bf5767dcdbd70b41cde7f",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "busy-slow-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-busy-slow-390.png",
+      "bytes": 34062,
+      "sha256": "533b6f114d0b4d2a1116e7c2ccb3980335ffb8e51406ed8db44ea07d02b0fa76",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "retry-error-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-retry-error-390.png",
+      "bytes": 135048,
+      "sha256": "315963c0d27ecdec04a2701a9df0cf3f9f6debf1a7b6676514a2c21231724756",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "retry-success-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-retry-success-390.png",
+      "bytes": 45068,
+      "sha256": "d9431ade965c2ad2bb2d96d40e21cfc24a368891b1445380ecd7449430cf47c7",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "result-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-result-390.png",
+      "bytes": 128902,
+      "sha256": "f3d9a01ebd868ecb8d690954516bf7d706b20f844527df9b6824385be3501f2d",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "dialog-changed-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-dialog-changed-390.png",
+      "bytes": 41604,
+      "sha256": "dfa0510488a851da363b42a0ba24d21362ad0579bf2fb30b0b493c33b9571df6",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "focus-390",
+      "path": "assets\\shots\\restore-check-v0.1.3-focus-390.png",
+      "bytes": 28697,
+      "sha256": "0e7f9a1d59a27222d0d15a37ee4d6822344ae978c65b50fe5e2ee9a7c26410c0",
+      "viewport": {
+        "width": 390,
+        "height": 520
+      }
+    },
+    {
+      "name": "workbench-360",
+      "path": "assets\\shots\\restore-check-v0.1.3-workbench-360.png",
+      "bytes": 143114,
+      "sha256": "0c43c89f491b5a8e6355c4a4fba7b17c7976d6a9030f90c747f42475cd1822cb",
+      "viewport": {
+        "width": 360,
+        "height": 740
+      }
+    }
+  ],
+  "shot_count": 13
+}
