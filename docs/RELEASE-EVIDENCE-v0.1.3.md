@@ -41,6 +41,7 @@ tag CI artifact `pytest-report` ID `15319342689`，4540 bytes，SHA-256 `da75fd5
 | `restore-check-v0.1.3-legacy-v012-upgraded.db` | 24576 | `3de6f4304bc86d29823c49c0d20e75298116b2699749b2cf95b83d3e49a158f0` | 809087497 |
 | `restore-check-v0.1.3-legacy-check.txt` | 310 | `0df2fa2350534ced0bc345e9b8e134f10d06c2e9150e5d6eba656418ac3ee5f7` | 809087536 |
 | `SHA256SUMS.txt` | 1220 | `63cdc0bc1a28831a076f19f544733cbe46b5bea76694e53e5ab8596e8bca9531` | 809087594 |
+
 ## 下载复验
 
 - 13 个附件全部从 Release 下载，逐一复算 SHA-256；13/13 与 staging 和 GitHub API `digest` 一致。
@@ -54,4 +55,3 @@ tag CI artifact `pytest-report` ID `15319342689`，4540 bytes，SHA-256 `da75fd5
 - 真实用户 0、真实模型 Key 0；手机/键盘/弱网为 Playwright + Edge + CDP 模拟，不是真机人工试用或真实运营商网络。
 - 本机无 Docker；本仓本轮不新增 Docker 声明。
 - 不宣称 UI 24/30 或 85/100 已签收。
-
