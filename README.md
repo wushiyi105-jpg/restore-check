@@ -4,6 +4,8 @@
 
 Restore Check 只回答一个时刻：这份备份能不能恢复。输入是用户手里的真实备份包和清单，输出是一份能带走、能复核的逐文件报告与恢复副本。
 
+发布：[v0.1.3 Release](https://github.com/wushiyi105-jpg/restore-check/releases/tag/v0.1.3) · 同提交 tag CI 23/23。
+
 ## 真实样例
 
 工作台可下载样例 `restore-backup.zip` 与 `restore-manifest.csv`，上传后得到：
