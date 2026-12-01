@@ -4,7 +4,7 @@
 
 Restore Check 只回答一个时刻：这份备份能不能恢复。输入是用户手里的真实备份包和清单，输出是一份能带走、能复核的逐文件报告与恢复副本。
 
-发布：[v0.1.3 Release](https://github.com/wushiyi105-jpg/restore-check/releases/tag/v0.1.3) · 同提交 tag CI 23/23。
+发布：[v0.1.4 Release](https://github.com/wushiyi105-jpg/restore-check/releases/tag/v0.1.4) · 同提交 tag CI 27/27。
 
 ## 真实样例
 
@@ -45,6 +45,9 @@ uv run python -m restore_check web --port 8000
 | 工作台 | `/app` | 上传 ZIP 与清单、下载样例、最近处理 |
 | 记录列表 | `/app/records` | 历史报告 |
 | 结果详情 | `/app/records/{id}` | 指标、逐文件核验、下载恢复副本 |
+| AI 复核入口 | `/app/records/{id}/review` | 确认发送范围，启动判断/解释/备忘录 |
+| AI 复核记录 | `/app/reviews/{id}` | 判断、解释、工具轨迹、可编辑备忘录 |
+| 复核 Markdown | `/app/reviews/{id}.md` | 导出已保存的恢复处置备忘录 |
 | 恢复副本 | `/app/records/{id}/download.zip` | 隔离目录中的实际文件重打包 |
 | CSV / Markdown | `/app/records/{id}.csv`、`.md` | 完整 SHA-256 的可复核导出 |
 | AI 助手 | `/app/assistant` | 文本 → 候选字段，用户确认 |
@@ -53,7 +56,14 @@ uv run python -m restore_check web --port 8000
 
 ## AI 边界
 
-本仓的核心输入是 ZIP 和清单文件，AI 不能代替用户生成真实备份。助手只对文本类元数据提取候选字段，每条标“待确认”；保存仍走原表单校验。未配置、鉴权失败、限流、超时或 JSON 不合法时保留原文，用户可上传文件继续；不再用本地规则假装 AI。模型设置页 `/app/settings/ai` 支持保存、替换、删除 Key 和主动测试连接；Key 以 Fernet 密文本机保存，页面只显示末四位。真实模型连接待用户用自己的 Key 验证，CI 不调用第三方模型。
+本仓的核心输入是 ZIP 和清单文件，AI 不能代替用户生成真实备份。v0.1.4 的 AI 复核分为四段：
+
+1. **规划**：先读 `restore_context`；有差异时读取 `differences`，再读取一条阻断路径的 `file_context`，最后读取 `recovery_basis`；最多 5 步，工具结果会改变下一步。模型不能请求任意文件路径、目录、SQL 或网络地址。
+2. **判断**：输出风险等级、差异类型、判断理由、可定位引用和待核实；有缺失/内容变更时风险至少为 high，额外文件至少为 medium。
+3. **解释**：说明一致、内容变更、缺失、额外各多少，点名阻断路径，并说明为什么不能直接覆盖生产。
+4. **生成**：生成可编辑、可保存、可导出的恢复处置备忘录；保存走 revision 校验，旧页面提交返回 409 并保留本次编辑。
+
+模型只读应用层整理的记录 ID、备份文件名、摘要、指标、差异路径、期望/实际 SHA-256、字节和工具返回；不发送恢复目录绝对路径、上传原文件、文件内容、Key 或设置。文件数、哈希和一致/变更/缺失/额外由领域层计算，模型不改写。未配置、鉴权失败、限流、超时或 JSON 不合法时保留原记录，不用本地规则假装 AI。模型设置页 `/app/settings/ai` 支持保存、替换、删除 Key 和主动测试连接；Key 以 Fernet 密文本机保存，页面只显示末四位。真实模型连接待用户用自己的 Key 验证，CI 不调用第三方模型。
 
 ## 工程
 
@@ -92,6 +102,26 @@ MIT。
 - 桌面工作台 1280、手机 390 / 360 均已跑真实上传、隔离解压和报告下载。
 - 结果页先列核验范围与差异，点击单条异常可看完整期望/实际 SHA-256；390 宽也一样。
 - 慢网/断网：CDP 限速 900ms，首次 POST 断网失败，表单保留文件，恢复网络后同一按钮重试成功；录屏见 `assets/restore-check-v0.1.3-flow-390.webm`。
+
+### v0.1.4 AI 复核证据
+
+同一提交 `v0.1.4` 的 6 张真实页面截图（本地 OpenAI 兼容测试桩，不是真实模型）：
+
+![复核前确认 1280](assets/shots/restore-check-v0.1.4-review-consent-1280.png)
+
+![AI 复核 1280](assets/shots/restore-check-v0.1.4-review-1280.png)
+
+![保存备忘录 1280](assets/shots/restore-check-v0.1.4-review-saved-1280.png)
+
+![旧页面 409 1280](assets/shots/restore-check-v0.1.4-review-conflict-409-1280.png)
+
+![冲突恢复后保存 1280](assets/shots/restore-check-v0.1.4-review-recovered-1280.png)
+
+![AI 复核 390](assets/shots/restore-check-v0.1.4-review-390.png)
+
+- 工具轨迹为 `restore_context → differences → file_context → recovery_basis → finish`，5 步；干净记录只走 `restore_context → finish`。
+- 旧页面保存返回 409，本次输入保留；回填当前 revision 后可直接再次保存。
+- 1280 与 390 均无横向溢出；完整检查见 `assets/evidence/restore-check-v0.1.4-review-ui.json`。
 
 ## 作者
 

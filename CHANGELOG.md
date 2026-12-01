@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.1.4 · 2026-12-02
+
+- 新增 AI 恢复复核：`restore_context`、`differences`、`file_context`、`recovery_basis` 四个只读工具，最多 5 步；有差异走完整工具链，干净记录直接结束。
+- 新增判断、解释、恢复处置备忘录生成；风险等级、差异类型、理由、引用和待核实都由模型输出，但一致/变更/缺失/额外和 SHA-256 仍由领域层计算。
+- 新增 `/app/records/{id}/review`、`/app/reviews/{id}`、`/app/reviews/{id}/memo`、`/app/reviews/{id}.md`；备忘录保存走 revision 校验，旧页面返回 409 并保留本次编辑，回填当前 revision 后可再次保存。
+- 结果页新增“AI 复核本次恢复”入口；复核页新增桌面双栏、手机单列、引用可换行和工具轨迹表格。
+- 新增 4 条测试，总测试 27 条；本地和 CI 均 27/27、0 failures、0 errors、0 skipped。
+- 6 张同提交 UI 截图、UI JSON、分支 JSON、导出 Markdown、JUnit/日志和 CI artifact 进入 v0.1.4 证据包。
+
 ## 0.1.3 · 2026-11-30
 
 - ZIP 预检顺序改为先路径、类型、Windows 保留名、大小写/文件目录冲突、200 文件/50 MB 配额，最后才 `testzip`；`safe_extract` 拒绝已存在的隔离目录和覆盖目标。

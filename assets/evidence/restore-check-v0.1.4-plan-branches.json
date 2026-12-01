@@ -1,0 +1,44 @@
+{
+  "version": "v0.1.4",
+  "generated_at": "2026-12-01T22:25:57.468347+00:00",
+  "note": "local deterministic decision class; not a language model",
+  "with_differences": {
+    "record_id": "sample-restore",
+    "counts": {
+      "path_count": 7,
+      "matched": 4,
+      "changed": 1,
+      "missing": 1,
+      "extra": 1,
+      "problems": 3
+    },
+    "tools": [
+      "restore_context",
+      "differences",
+      "file_context",
+      "recovery_basis",
+      "finish"
+    ],
+    "stop_reason": "finished",
+    "memo_has_pending": true,
+    "summary": "高风险 · 本次核验有差异，不能直接覆盖生产。"
+  },
+  "clean": {
+    "record_id": "clean-restore",
+    "counts": {
+      "path_count": 1,
+      "matched": 1,
+      "changed": 0,
+      "missing": 0,
+      "extra": 0,
+      "problems": 0
+    },
+    "tools": [
+      "restore_context",
+      "finish"
+    ],
+    "stop_reason": "finished",
+    "memo_has_pending": false,
+    "summary": "无风险 · 清单内路径全部一致。"
+  }
+}
