@@ -95,4 +95,4 @@ MIT。
 
 ## 作者
 
-大钊 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17382987315
+Beatriz Heinbach · 邮箱 BeatrizHeinbach@outlook.com
