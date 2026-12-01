@@ -11,7 +11,8 @@
 ## 验证
 
 - 本地：27/27，JUnit 0 failures / 0 errors / 0 skipped；ruff / mypy / lock / sync 通过。
-- 代码提交 CI：run `46759890253` / job `143045394095` success；artifact `15546034731`。
+- 代码提交 `565502a` CI：run `46759890253` / job `143045394095` success；artifact `15546034731`。
+- tag 目标 `2f767e0` CI：run `46760686114` / job `143048139455` success；artifact `15547411754`，5,769 bytes。
 - UI：6 张同提交截图，1280/390 无横向溢出；工具轨迹 5 步；409 保留输入后恢复保存成功。
 - 分支：有差异走完整工具链，干净记录只走 `restore_context → finish`。
 
