@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import csv
 import io
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -13,10 +15,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from restore_check.adapters import archive
-from restore_check.adapters.db import init_db, store
+from restore_check.adapters.db import RevisionConflict, init_db, store
 from restore_check.adapters.model_api import OpenAICompatibleClient
 from restore_check.app import service
 from restore_check.app.assistant import generate_draft
+from restore_check.app.review import ReviewError, review_markdown, run_review
 from restore_check.app.service import execute
 from restore_check.domain.reconcile import DomainError
 from restore_check.iface.config import PRODUCT
@@ -24,7 +27,7 @@ from restore_check.iface.settings_store import SettingsError, SettingsStore
 from restore_check.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_PATH = ROOT / "data" / "settings.json"
+SETTINGS_PATH = Path(os.getenv("RESTORE_CHECK_SETTINGS", str(ROOT / "data" / "settings.json")))
 SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "restore-check"
 KIND = PRODUCT.get("kind") or SLUG
 UPLOAD_DIR = ROOT / "data" / "uploads"
@@ -55,6 +58,17 @@ def build_model_client(config: dict[str, str]) -> ModelClient:
         config["api_key"],
         ROOT / "prompts" / f"{SLUG}_extract.md",
     )
+
+
+def _review_view(request: Request, rec: dict[str, Any] | None, review: dict[str, Any] | None,
+                 error: str = "", saved: bool = False, status_code: int = 200) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(request, "review.html", {
+        "rec": rec,
+        "review": review,
+        "ai": settings_store.ai_view(),
+        "error": error,
+        "saved": saved,
+    }, status_code=status_code)
 
 
 def _save_draft(text: str) -> dict[str, Any]:
@@ -197,6 +211,88 @@ def serve_file(path: str):
     if not target.is_relative_to(base) or not target.is_file():
         return PlainTextResponse("文件不存在", status_code=404)
     return FileResponse(target)
+
+
+@app.get("/app/records/{record_id}/review", response_class=HTMLResponse)
+def review_page(request: Request, record_id: str):
+    rec = store.get(record_id)
+    if rec is None or rec["result"].get("kind") != "restore-report":
+        return PlainTextResponse("恢复记录不存在", status_code=404)
+    return _review_view(request, rec, None)
+
+
+@app.post("/app/records/{record_id}/review")
+def review_run(request: Request, record_id: str, confirm_send: str = Form("")):
+    rec = store.get(record_id)
+    if rec is None or rec["result"].get("kind") != "restore-report":
+        return PlainTextResponse("恢复记录不存在", status_code=404)
+    if confirm_send != "1":
+        return _review_view(request, rec, None, error="请先勾选确认发送范围，再让模型复核。", status_code=400)
+    config = settings_store.ai_config()
+    if config is None:
+        return _review_view(
+            request, rec, None,
+            error="尚未保存完整的 Base URL、模型名和 Key；请先到模型设置，或继续手工核对。",
+        )
+    try:
+        review = run_review(rec, build_model_client(config), model_label=config["model"])
+    except (ModelError, ReviewError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _review_view(request, rec, None, error=message, status_code=400)
+    review_id = uuid4().hex[:12]
+    store.save("restore-review", "draft", {"source_record_id": record_id, "revision": 1}, review, review_id)
+    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}.md", response_class=PlainTextResponse)
+def review_export_md(review_id: str):
+    review = store.get(review_id)
+    if review is None or review["kind"] != "restore-review":
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    return PlainTextResponse(review_markdown(review), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'})
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str, saved: int = 0):
+    review = store.get(review_id)
+    if review is None or review["kind"] != "restore-review":
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    rec = store.get(str(review["result"].get("source_record_id", "")))
+    if rec is None:
+        return PlainTextResponse("原恢复记录不存在", status_code=404)
+    return _review_view(request, rec, review, saved=bool(saved))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+def review_save_memo(request: Request, review_id: str, memo_body: str = Form(""), expected_revision: int = Form(...)):
+    review = store.get(review_id)
+    if review is None or review["kind"] != "restore-review":
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    body = memo_body.strip()
+    if not body:
+        return PlainTextResponse("恢复备忘录不能为空", status_code=400)
+    result = review["result"]
+    result["memo"]["body"] = body[:6000]
+    result["memo"]["edited_at"] = datetime.now(timezone.utc).isoformat()
+    result["revision"] = int(result.get("revision", 1)) + 1
+    try:
+        store.update(review_id, expected_revision, "draft", review["fields"], result)
+    except RevisionConflict as exc:
+        current = store.get(review_id)
+        if current is None or current["kind"] != "restore-review":
+            return PlainTextResponse("AI 复核记录不存在", status_code=404)
+        rec = store.get(str(current["result"].get("source_record_id", "")))
+        if rec is None:
+            return PlainTextResponse("原恢复记录不存在", status_code=404)
+        # 不覆盖已保存版本；把本次编辑挂回当前 revision，用户可直接再次保存。
+        current["result"]["memo"]["body"] = body[:6000]
+        return _review_view(
+            request, rec, current,
+            error=f"{exc}；你刚才的编辑已保留，可直接再次保存。",
+            status_code=409,
+        )
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
 
 
 @app.get("/app/records/{record_id}", response_class=HTMLResponse)

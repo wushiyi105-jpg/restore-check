@@ -74,9 +74,10 @@
 
     <aside class="side detail-side">
       <span class="eyebrow">下一步</span>
-      <h2 class="side-title">下载恢复副本与报告</h2>
-      <p class="side-copy">恢复副本是隔离目录里的实际文件重新打包；报告 CSV 保留完整 SHA-256。</p>
-      <a class="btn" href="{{ rec.result.download }}">下载 restored-files.zip</a>
+      <h2 class="side-title">先判断差异，再决定是否恢复</h2>
+      <p class="side-copy">让模型读取本次核验摘要和差异，生成可编辑的恢复备忘录；模型不会改哈希，也不会替你覆盖生产。</p>
+      <a class="btn" href="/app/records/{{ rec.id }}/review">AI 复核本次恢复</a>
+      <a class="btn ghost" href="{{ rec.result.download }}">下载 restored-files.zip</a>
       <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出报告 CSV</a>
       <a class="btn ghost" href="/app/records/{{ rec.id }}.md">导出报告 Markdown</a>
 

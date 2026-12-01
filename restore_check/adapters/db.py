@@ -1,7 +1,9 @@
 """SQLite 适配器。业务层不导入这里。"""
 from __future__ import annotations
 
+import json
 import os
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,15 @@ class Record(Base):
     fields: Mapped[dict[str, Any]] = mapped_column(JSON)
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class RevisionConflict(Exception):
+    """页面提交的 revision 已过时；服务端不静默覆盖。"""
+
+    def __init__(self, current: int) -> None:
+        self.current = current
+        super().__init__(f"当前 revision={current}")
+
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -48,8 +59,42 @@ class SqlStore:
             row = db.get(Record, record_id)
             if row is None:
                 return None
-            return {"id": row.id, "kind": row.kind, "status": row.status, "fields": row.fields,
-                    "result": row.result, "created_at": row.created_at.isoformat()}
+            return {
+                "id": row.id,
+                "kind": row.kind,
+                "status": row.status,
+                "fields": row.fields,
+                "result": row.result,
+                "created_at": row.created_at.isoformat(),
+            }
+
+    def update(self, record_id: str, expected_revision: int, status: str,
+               fields: dict[str, Any], result: dict[str, Any]) -> int:
+        """在 SQLite IMMEDIATE 锁内比较 revision，再写整个快照。"""
+        conn = sqlite3.connect(str(DB_PATH), timeout=8, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT fields FROM records WHERE id = ?", (record_id,)).fetchone()
+            if row is None:
+                conn.rollback()
+                raise KeyError(record_id)
+            current_fields = json.loads(row["fields"])
+            current = int(current_fields.get("revision", 0))
+            if current != expected_revision:
+                conn.rollback()
+                raise RevisionConflict(current)
+            next_fields = dict(fields)
+            next_fields["revision"] = current + 1
+            conn.execute(
+                "UPDATE records SET status = ?, fields = ?, result = ? WHERE id = ?",
+                (status, json.dumps(next_fields, ensure_ascii=False), json.dumps(result, ensure_ascii=False),
+                 record_id),
+            )
+            conn.commit()
+            return current + 1
+        finally:
+            conn.close()
 
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
         with SessionLocal() as db:
