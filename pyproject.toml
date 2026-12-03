@@ -1,6 +1,6 @@
 [project]
 name = "restore-check"
-version = "0.1.7"
+version = "0.1.8"
 description = "ZIP 备份恢复核验：隔离解压、实际 SHA-256、逐文件差异报告。"
 readme = "README.md"
 requires-python = ">=3.10"

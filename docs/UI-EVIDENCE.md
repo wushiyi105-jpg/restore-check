@@ -33,3 +33,8 @@
 
 - 手机、键盘和弱网均为 Playwright/Edge/CDP 模拟，不是真机人工试用或真实运营商网络。
 - 真实用户 0、真实模型 Key 0；不宣称 UI 24/30 或 85/100 已签收。
+
+## 真实路由截图（D5）
+
+- 截图不是离线模板渲染：同提交启动 uvicorn，SQLite 中创建真实暂停任务，Playwright 访问 `/app/review-tasks/{task_id}`。
+- 宽度：1280 / 768 / 390 / 360；证据 JSON 同时记录取消 POST、恢复 POST 与完成态页面检查。
