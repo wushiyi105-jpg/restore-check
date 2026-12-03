@@ -22,8 +22,11 @@ class MemoryStore:
 
     def save(self, kind, status, fields, result, record_id):
         self.rows[record_id] = {
-            "id": record_id, "kind": kind, "status": status,
-            "fields": copy.deepcopy(fields), "result": copy.deepcopy(result),
+            "id": record_id,
+            "kind": kind,
+            "status": status,
+            "fields": copy.deepcopy(fields),
+            "result": copy.deepcopy(result),
             "created_at": "2026-12-02T00:00:00+00:00",
         }
         return record_id
@@ -47,22 +50,31 @@ class MemoryStore:
         return current + 1
 
     def list(self, kind, limit=20):
-        return [{"id": row["id"], "status": row["status"], "summary": row["result"].get("summary", ""),
-                 "created_at": row["created_at"]}
-                for row in self.rows.values() if row["kind"] == kind][:limit]
+        return [
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "summary": row["result"].get("summary", ""),
+                "created_at": row["created_at"],
+            }
+            for row in self.rows.values()
+            if row["kind"] == kind
+        ][:limit]
 
 
 class FakeReviewModel:
     def plan_trace(self, context, history):
         last = history[-1]
         if last["tool"] == "restore_context":
-            return {"action": "differences" if context["counts"]["problems"] else "finish",
-                    "args": {}, "reason": "按差异数量决定"}
+            return {
+                "action": "differences" if context["counts"]["problems"] else "finish",
+                "args": {},
+                "reason": "按差异数量决定",
+            }
         if last["tool"] == "differences":
             blocking = [item for item in context["differences"] if item["status"] in ("内容变更", "缺失")]
             if blocking:
-                return {"action": "file_context", "args": {"path": blocking[0]["path"]},
-                        "reason": "读取第一条阻断路径"}
+                return {"action": "file_context", "args": {"path": blocking[0]["path"]}, "reason": "读取第一条阻断路径"}
             return {"action": "recovery_basis", "args": {}, "reason": "读取恢复依据"}
         if last["tool"] == "file_context":
             return {"action": "recovery_basis", "args": {}, "reason": "读取恢复依据"}
@@ -146,8 +158,13 @@ def _clean_record() -> dict:
             "summary": "1 个文件一致。",
             "status": "ok",
             "metrics": [{"label": "文件", "value": "1"}, {"label": "一致", "value": "1"}],
-            "sections": [{"type": "table", "columns": ["路径", "期望", "实际", "字节", "结论"],
-                          "rows": [["a.txt", digest, digest, "3", "一致"]]}],
+            "sections": [
+                {
+                    "type": "table",
+                    "columns": ["路径", "期望", "实际", "字节", "结论"],
+                    "rows": [["a.txt", digest, digest, "3", "一致"]],
+                }
+            ],
             "scope": "只比较清单内路径。",
             "restore": {"files": [{"path": "a.txt", "sha256": digest, "size": 3}]},
         },
@@ -157,7 +174,12 @@ def _clean_record() -> dict:
 def test_build_context_counts_and_excludes_restore_root():
     context = build_context(_record())
     assert context["counts"] == {
-        "path_count": 7, "matched": 4, "changed": 1, "missing": 1, "extra": 1, "problems": 3,
+        "path_count": 7,
+        "matched": 4,
+        "changed": 1,
+        "missing": 1,
+        "extra": 1,
+        "problems": 3,
     }
     assert context["differences"][0]["path"] == "config/settings.json"
     dumped = json.dumps(context, ensure_ascii=False)
@@ -169,7 +191,11 @@ def test_run_review_uses_tool_results_and_injects_pending_notice():
     review = run_review(_record(), FakeReviewModel(), model_label="fake")
     assert review["counts"]["problems"] == 3
     assert [step["tool"] for step in review["tool_trace"]] == [
-        "restore_context", "differences", "file_context", "recovery_basis", "finish",
+        "restore_context",
+        "differences",
+        "file_context",
+        "recovery_basis",
+        "finish",
     ]
     assert review["judgment"]["severity"] == "high"
     assert any(item["source"] == "file:config/settings.json.status" for item in review["judgment"]["citations"])
@@ -214,25 +240,40 @@ def test_review_page_save_conflict_and_markdown(tmp_path, monkeypatch):
     assert len(re.findall(r"<tr", page.text)) >= 6
 
     body = "人工复核：先隔离 config/settings.json，再补齐 LICENSE。"
-    saved = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": body, "expected_revision": "1",
-    }, follow_redirects=False)
+    saved = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": body,
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert saved.status_code == 303
     page = client.get(f"/app/reviews/{review_id}?saved=1")
     assert "恢复备忘录已保存" in page.text
     assert body in page.text
 
-    stale = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": "旧页面这次编辑不能丢。", "expected_revision": "1",
-    }, follow_redirects=False)
+    stale = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": "旧页面这次编辑不能丢。",
+            "expected_revision": "1",
+        },
+        follow_redirects=False,
+    )
     assert stale.status_code == 409
     assert "旧页面这次编辑不能丢" in stale.text
     assert "可直接再次保存" in stale.text
     assert 'name="expected_revision" value="2"' in stale.text
 
-    recovered = client.post(f"/app/reviews/{review_id}/memo", data={
-        "memo_body": "旧页面这次编辑不能丢。", "expected_revision": "2",
-    }, follow_redirects=False)
+    recovered = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "memo_body": "旧页面这次编辑不能丢。",
+            "expected_revision": "2",
+        },
+        follow_redirects=False,
+    )
     assert recovered.status_code == 303
 
     exported = client.get(f"/app/reviews/{review_id}.md")
@@ -240,7 +281,58 @@ def test_review_page_save_conflict_and_markdown(tmp_path, monkeypatch):
     assert "旧页面这次编辑不能丢" in exported.text
     assert "file:config/settings.json.status" in exported.text
 
-def test_same_planner_branches_on_real_tool_result():
-    bad = run_review(_record(), FakeReviewModel(), model_label="fake-model")
-    clean = run_review(_clean_record(), FakeReviewModel(), model_label="fake-model")
-    assert bad["tool_trace"][1]["tool"] != clean["tool_trace"][1]["tool"]
+
+class FeedbackModel(FakeReviewModel):
+    """同一次恢复核验里按上一步工具的真实返回值改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "restore_context":
+            return {"action": "differences", "args": {}, "reason": "先读差异路径"}
+        if last["tool"] == "differences":
+            if last.get("error"):
+                return {"action": "finish", "args": {}, "reason": "差异路径读取失败，停止并请人工确认"}
+            items = last.get("result", {}).get("items") or []
+            if items:
+                return {
+                    "action": "file_context",
+                    "args": {"path": items[0]["path"]},
+                    "reason": "读到差异，核对第一个路径",
+                }
+            return {"action": "recovery_basis", "args": {}, "reason": "工具返回无差异，改看恢复依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import restore_check.app.review as review_mod
+
+    record = _record()
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "differences":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("差异路径暂时不可读")
+            if mode["value"] == "clean":
+                return {"items": [], "count": 0, "by_status": {}, "summary": "没有差异路径，清单内文件全部一致"}
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(record, model, model_label="fake-model")
+    assert dirty["tool_trace"][1]["tool"] == "differences"
+    assert dirty["tool_trace"][2]["tool"] == "file_context"
+    assert dirty["tool_trace"][2]["args"]["path"] == dirty["tool_trace"][1]["result"]["items"][0]["path"]
+
+    mode["value"] = "clean"
+    clean = run_review(record, model, model_label="fake-model")
+    assert clean["tool_trace"][1]["result"]["count"] == 0
+    assert clean["tool_trace"][2]["tool"] == "recovery_basis"
+
+    mode["value"] = "error"
+    failed = run_review(record, model, model_label="fake-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "finish"
+    assert "读取失败" in failed["tool_trace"][2]["summary"]
