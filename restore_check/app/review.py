@@ -3,11 +3,12 @@
 模型只读应用层整理过的核验摘要、差异路径、哈希和指标。文件数量、一致/变更/
 缺失/额外由领域层计算；工具不接受任意文件路径、目录、网络地址或未登记动作。
 """
+
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -77,13 +78,15 @@ def _file_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
     for row in _table(result):
         if len(row) < 5:
             continue
-        rows.append({
-            "path": _text(row[0], 500),
-            "expected_sha256": _text(row[1], 80),
-            "actual_sha256": _text(row[2], 80),
-            "size": _text(row[3], 40),
-            "status": _text(row[4], 20),
-        })
+        rows.append(
+            {
+                "path": _text(row[0], 500),
+                "expected_sha256": _text(row[1], 80),
+                "actual_sha256": _text(row[2], 80),
+                "size": _text(row[3], 40),
+                "status": _text(row[4], 20),
+            }
+        )
     return rows
 
 
@@ -193,10 +196,7 @@ def _tool_file_context(context: dict[str, Any], args: dict[str, Any]) -> dict[st
 
 def _tool_recovery_basis(context: dict[str, Any]) -> dict[str, Any]:
     counts = context["counts"]
-    blocking = [
-        item for item in context["differences"]
-        if item["status"] in ("内容变更", "缺失")
-    ]
+    blocking = [item for item in context["differences"] if item["status"] in ("内容变更", "缺失")]
     extra = [item for item in context["differences"] if item["status"] == "额外"]
     actions: list[str] = []
     if counts["changed"]:
@@ -216,8 +216,8 @@ def _tool_recovery_basis(context: dict[str, Any]) -> dict[str, Any]:
         "summary": (
             f"未通过全部一致检查：{counts['changed']} 个内容变更、{counts['missing']} 个缺失、"
             f"{counts['extra']} 个额外；不建议直接覆盖生产。"
-            if counts["problems"] else
-            f"清单内 {counts['path_count']} 个路径全部一致；可进入目标环境验证。"
+            if counts["problems"]
+            else f"清单内 {counts['path_count']} 个路径全部一致；可进入目标环境验证。"
         ),
         "note": "一致/变更/缺失/额外由领域层按本次隔离目录实际字节计算；模型只解释和起草建议。",
     }
@@ -242,7 +242,9 @@ def execute_tool(name: str, args: dict[str, Any], context: dict[str, Any]) -> di
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -275,7 +277,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -298,7 +302,9 @@ SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -310,9 +316,7 @@ def _parse_judgment(
     severity: str = judgment.severity
     if counts["problems"] and SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["problems"]:
         note = (
             f"本次核验有 {counts['changed']} 个内容变更、{counts['missing']} 个缺失、"
@@ -332,7 +336,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -359,7 +365,9 @@ def _parse_explanation(
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -377,10 +385,10 @@ def _parse_memo(
             f"{counts['extra']} 个额外；未确认前不要覆盖生产目录。"
         )
         if pending_notice not in body:
-            body = (body[:MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
+            body = (body[: MAX_TEXT - len(pending_notice) - 2].rstrip() + "\n\n" + pending_notice).strip()
     boundary = f"核验边界：{LIMITS}"
     if boundary not in body:
-        body = (body[:MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
+        body = (body[: MAX_TEXT - len(boundary) - 2].rstrip() + "\n\n" + boundary).strip()
     return {
         "title": memo.title,
         "body": body,
@@ -393,14 +401,26 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "", *, include_notes: bool = False,
+    record: dict[str, Any],
+    client: ModelClient,
+    model_label: str = "",
+    *,
+    include_notes: bool = False,
+    tool_executor: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record, include_notes=include_notes)
-    first = execute_tool("restore_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "restore_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("restore_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "restore_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "step_limit"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -413,10 +433,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key = (decision.action, json.dumps(decision.args, ensure_ascii=False, sort_keys=True))
         if any(
@@ -425,25 +450,39 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
         stop_reason = "max_steps"
     if stop_reason == "step_limit":
         stop_reason = "max_steps"
@@ -452,7 +491,10 @@ def run_review(
     explanation = _parse_explanation(client.explain_trace(context, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(context, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "无风险", "low": "低风险", "medium": "中风险", "high": "高风险",
+        "none": "无风险",
+        "low": "低风险",
+        "medium": "中风险",
+        "high": "高风险",
     }.get(judgment["severity"], judgment["severity"])
     counts = context["counts"]
     return {
@@ -522,6 +564,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]
