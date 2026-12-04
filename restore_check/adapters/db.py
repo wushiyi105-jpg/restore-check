@@ -27,6 +27,7 @@ class Record(Base):
     fields: Mapped[dict[str, Any]] = mapped_column(JSON)
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class RevisionConflict(Exception):
@@ -35,8 +36,6 @@ class RevisionConflict(Exception):
     def __init__(self, current: int) -> None:
         self.current = current
         super().__init__(f"当前 revision={current}")
-
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
